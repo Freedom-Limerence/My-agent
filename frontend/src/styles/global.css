@@ -1,0 +1,114 @@
+/* ─────────────────────────────────────────────────────────
+   Yupi AI Agent · Design Tokens
+   主题：Dark Editorial — 深色编辑式
+   字体：Fraunces (display, serif) / Sora (body, sans) /
+         Noto Serif SC + Noto Sans SC (中文) /
+         JetBrains Mono (code)
+   ───────────────────────────────────────────────────────── */
+
+:root {
+  /* 颜色：暖调深色 */
+  --bg: #0d0d0e;
+  --bg-elev: #131315;
+  --bg-soft: #1a1a1d;
+  --bg-hover: #1f1f23;
+
+  --fg: #f5f1ea;
+  --fg-muted: #8a857c;
+  --fg-dim: #5b5750;
+  --fg-faint: #3a3733;
+
+  --border: #2a2825;
+  --border-strong: #3d3a35;
+  --hairline: rgba(245, 241, 234, 0.08);
+
+  /* 单一暖色高光：电光珊瑚 */
+  --accent: #ff6b4a;
+  --accent-soft: #ff8a6b;
+  --accent-faint: rgba(255, 107, 74, 0.12);
+
+  --success: #6ec48f;
+  --warn: #e0a458;
+  --danger: #e85d6a;
+
+  /* 字体 */
+  --font-display: 'Fraunces', 'Noto Serif SC', Georgia, serif;
+  --font-body: 'Sora', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+
+  /* 尺度 */
+  --container: 1080px;
+  --radius: 4px;
+  --radius-lg: 8px;
+}
+
+/* Reset */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body, #app {
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+/* 选区 */
+::selection { background: var(--accent); color: var(--bg); }
+
+/* 滚动条 */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--fg-dim); }
+
+a { color: inherit; text-decoration: none; }
+button { font-family: inherit; cursor: pointer; background: none; border: 0; color: inherit; }
+input, textarea { font-family: inherit; }
+
+/* ── Typography 工具类 ── */
+.serif { font-family: var(--font-display); font-feature-settings: 'ss01', 'ss02'; }
+.mono { font-family: var(--font-mono); font-feature-settings: 'zero', 'ss02'; }
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+/* ── 通用入场动画 ── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.85); }
+}
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+
+.fade-up { animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.fade-in { animation: fadeIn 0.6s ease both; }
+
+/* staggered children */
+.stagger > * { animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.stagger > *:nth-child(1) { animation-delay: 0.04s; }
+.stagger > *:nth-child(2) { animation-delay: 0.10s; }
+.stagger > *:nth-child(3) { animation-delay: 0.16s; }
+.stagger > *:nth-child(4) { animation-delay: 0.22s; }
+.stagger > *:nth-child(5) { animation-delay: 0.28s; }
+.stagger > *:nth-child(6) { animation-delay: 0.34s; }
+.stagger > *:nth-child(7) { animation-delay: 0.40s; }
+.stagger > *:nth-child(8) { animation-delay: 0.46s; }
