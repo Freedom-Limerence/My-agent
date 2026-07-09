@@ -32,8 +32,8 @@ RUN mvn clean package -DskipTests -B -q
 # ============================================
 FROM nginx:alpine
 
-# 安装 JDK21 运行后端
-RUN apk add --no-cache openjdk21-jre-headless
+# 安装 JDK21 和 curl（用于启动脚本检测后端就绪）
+RUN apk add --no-cache openjdk21-jre-headless curl
 
 # 复制 Nginx 配置
 COPY nginx.conf /etc/nginx/nginx.conf
@@ -42,13 +42,22 @@ COPY nginx.conf /etc/nginx/nginx.conf
 COPY --from=frontend-builder /app/frontend/dist /usr/share/nginx/html
 
 # 复制后端 JAR
-COPY --from=backend-builder /app/target/yu-ai-agent-0.0.1-SNAPSHOT.jar /app/app.jar
+COPY --from=backend-builder /app/target/yupi-ai-agent-0.0.1-SNAPSHOT.jar /app/app.jar
 
-# 启动脚本：先启动后端，再启动 Nginx
+# 启动脚本：先启动后端，轮询端口就绪后再启动 Nginx
 RUN echo '#!/bin/sh' > /app/start.sh && \
+    echo 'echo "[start] launching backend..."' >> /app/start.sh && \
     echo 'java -jar /app/app.jar --spring.profiles.active=prod &' >> /app/start.sh && \
-    echo 'sleep 5' >> /app/start.sh && \
-    echo 'nginx -g "daemon off;"' >> /app/start.sh && \
+    echo 'echo "[start] waiting for backend..."' >> /app/start.sh && \
+    echo 'for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do' >> /app/start.sh && \
+    echo '  if curl -s -o /dev/null http://127.0.0.1:8123/; then' >> /app/start.sh && \
+    echo '    echo "[start] backend ready"' >> /app/start.sh && \
+    echo '    break' >> /app/start.sh && \
+    echo '  fi' >> /app/start.sh && \
+    echo '  sleep 2' >> /app/start.sh && \
+    echo 'done' >> /app/start.sh && \
+    echo 'echo "[start] launching nginx..."' >> /app/start.sh && \
+    echo 'exec nginx -g "daemon off;"' >> /app/start.sh && \
     chmod +x /app/start.sh
 
 EXPOSE 80
