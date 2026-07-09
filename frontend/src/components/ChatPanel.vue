@@ -27,16 +27,6 @@ function preprocess(raw: string): string {
   if (!raw) return ''
   let s = raw
 
-  // 0) **第一步先把"标题"模式标记好**，否则下面的引号清理会把 ** 吞掉
-  //    检测：**xxx**  /  **xxx：**  /  **xxx**xxx  /  短行 + 顿号、冒号  /  数字标号
-  //    把行首/换行后的"标题候选"前置一个占位符 "###SEC###"，后续替换为有序列表序号
-  s = s.replace(/(^|\n)(#{1,6}\s+[^\n]+)/g, '$1###SEC### $2')           // Markdown 标题
-  s = s.replace(/(^|\n)(\*\*[^*]{2,80}\*\*)/g, '$1###SEC### $2')        // **任意**
-  // 短文本 + 冒号（中文 2-30 字 + ：或:），且不在句末标点后
-  s = s.replace(/(^|\n)([一-鿿A-Za-z0-9 ·•·—\-]{3,30}[：:])(?=\s|$)/g, '$1###SEC###$2')
-  // 数字标号 "1." "2." "1、" "1)" —— AI 已经写了序号，避免重复编号
-  s = s.replace(/(^|\n)(\d{1,2}[.、)]\s+)/g, '$1###NUM###$2')
-
   // 1) 修复 **...** 内部的中文/英文引号
   s = s.replace(/\*\*([^*]+?)\*\*/g, (_m, inner) => {
     const cleaned = inner
@@ -47,6 +37,14 @@ function preprocess(raw: string): string {
     return `**${cleaned}**`
   })
 
+  // 1.5) 清理不平衡的 ** 标记 —— AI 经常只写一个 **
+  //    模式 A：xxx** → 把 ** 当作加粗结束符（前面若不是空白/标点，前面也补上 **）
+  //    模式 B：**： → 去掉 **（让前面的"标题"被识别为标题）
+  s = s.replace(/\*\*\s*([：:])/g, '$1')                   // **： → ：
+  s = s.replace(/([一-鿿])\*\*(\s|$)/g, '$1$2')            // 汉字** → 汉字（去掉 **）
+  s = s.replace(/^\*\*\s*/gm, '')                          // 行首的 ** → 删除
+  s = s.replace(/\s*\*\*$/gm, '')                           // 行尾的 ** → 删除
+
   // 2) 把 "1. xxx 2. xxx 3. xxx" 这种粘在一起的有序列表拆成多行
   s = s.replace(/(\S)\s+(\d{1,2}[.、)]\s*)/g, '$1\n$2')
   s = s.replace(/(\S)\s+([•·\-—]\s{1,3}[^\s])/g, '$1\n$2')
@@ -56,10 +54,24 @@ function preprocess(raw: string): string {
   s = s.replace(/(第[一二三四五六七八九十百\d]+[章节部分] [^。\n]{0,40})([，。\s])/g, '$1\n$2')
   s = s.replace(/(步骤\s*\d+[：:.\s][^。\n]{0,40})([，。\s])/g, '$1\n$2')
 
-  // 4) 把超长无换行段落按中英文句号切分
+  // 4) **核心：把"标题：描述"切到独立行** —— 必须在按句号切分之前
+  //    模式 A：**xxx**：yyy → 切出标题行 + 描述行
+  //    模式 B：**xxx**：    （标题在行末）→ 切出标题行
+  //    模式 C：xxx：yyy     （无加粗的中文标题）→ 切出标题行（仅在有 ** 的情况下）
+  //    模式 D：**xxx**     （独立加粗短行）→ 切出标题行
+  {
+    // 模式 A
+    s = s.replace(/(\*\*[^*]{2,60}\*\*)\s*([：:])\s*/g, '\n$1$2\n')
+    // 模式 C：无加粗，但有 "xx：yy" 形式的标题（3-25 字 + 冒号），且不在句末标点之后
+    s = s.replace(
+      /([一-鿿A-Za-z0-9 ·•·—\-（）()]{2,30}[：:])\s*(?=[一-鿿A-Za-z])/g,
+      '\n$1\n',
+    )
+  }
+
+  // 5) 把超长无换行段落按中英文句号切分
   s = s.split('\n').map((line) => {
-    // 跳过列表项、标题、占位行
-    if (line.length < 90 || /^###(SEC|NUM)###/.test(line.trim()) || /^\d{1,2}[.、)]\s/.test(line.trim())) return line
+    if (line.length < 90 || /^\d{1,2}[.、)]\s/.test(line.trim())) return line
     const chunks: string[] = []
     let buf = ''
     for (const ch of line) {
@@ -77,56 +89,58 @@ function preprocess(raw: string): string {
     return chunks.join('\n\n')
   }).join('\n')
 
-  // 5) 双空格 → 换行（AI 经常用 "  " 隔开并列项）
+  // 6) 双空格 → 换行（AI 经常用 "  " 隔开并列项）
   s = s.replace(/(?<![。：])\s{2,}(?=[一-鿿])/g, '\n\n')
 
-  // 6) "优势：" "Tips：" 这类小标题前换行
+  // 7) "优势：" "Tips：" 这类小标题前换行
   s = s.replace(/([。，！？])\s*((?:优势|缺点|推荐|建议|Tips?|小贴士|注意)[：:])/g, '$1\n\n$2')
 
-  // 6.5) **兜底**：把"短独立行 + 描述段"识别为列表项
-  //    模式：一行 4-25 字，紧跟空行，再跟一段长描述 → 视为 1. 短行
-  //    （处理 AI 写 "十里河生态公园\n\n 沿河步道..." 这种无 ** 标题的情况）
-  s = s.split('\n').map((line, idx, arr) => {
-    const t = line.trim()
-    const next = arr[idx + 1]?.trim() ?? ''
-    const nextNext = arr[idx + 2]?.trim() ?? ''
-    // 当前是空行 / 已被占位 / 是列表项 → 跳过
-    if (!t) return line
-    if (/^###(SEC|NUM)###/.test(t)) return line
-    if (/^\d{1,2}[.、)]\s/.test(t)) return line
-    // 长度 3-25 字（短标题），下一行是空行，再下一行是 ≥ 20 字的描述
-    if (
-      t.length >= 3 && t.length <= 25 &&
-      next === '' && nextNext.length >= 20 &&
-      !/[。！？]/.test(t) &&     // 短行里不应有句末标点（标题不是句子）
-      !/^[\d.、)\-*]/.test(t)     // 不以列表符开头
-    ) {
-      return `###SEC###${t}`
-    }
-    return line
-  }).join('\n')
+  // 8) **加序号 + 转为列表项**
+  //    凡是看起来像"标题段"的行（有 ** 包裹的、或短文本 + 冒号结尾的），都加 "1. " 前缀
+  //    已经写过序号的（AI 主动写了 "1. xxx"）保持原样
+  //    短标题行（如 "xxx："）会自动加 ** 加粗，让前端能视觉强调
+  {
+    let counter = 0
+    const lines = s.split('\n')
+    const out: string[] = []
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i]
+      const t = line.trim()
+      if (!t) { out.push(line); continue }
 
-  // 7) 把"标题占位符"还原为有序列表序号
-  //    - ###SEC### → 1. / 2. / 3. ...（**序号自动递增**）
-  //    - ###NUM### → 保留 AI 写的 1./2.，并把后续的 1./2. 改为 1./2.（已是序号）
-  let counter = 0
-  s = s.split('\n').map((line) => {
-    const t = line.trim()
-    if (/^###SEC###/.test(t)) {
-      counter++
-      // 把 "###SEC### **xxx** 描述" 变成 "1. **xxx** 描述"（去掉 ###SEC### 前缀）
-      return t.replace(/^###SEC###\s*/, `${counter}. `)
-    }
-    if (/^###NUM###/.test(t)) {
-      counter++
-      // AI 已经写了 1. xxx，去掉占位符但保持原序号
-      return t.replace(/^###NUM###\s*/, '')
-    }
-    return line
-  }).join('\n')
+      // 已经有序号（AI 主动写的）→ 替换为递增序号
+      if (/^\d{1,2}[.、)]\s/.test(t)) {
+        counter++
+        out.push(t.replace(/^\d{1,2}[.、)]\s+/, `${counter}. `))
+        continue
+      }
 
-  // 8) 把标题之间的空行去掉，marked 才能渲染成连续的 <ol>
-  //    一个标题行：上一行也是标题 / 上一行是空行但上一个非空是标题 → 它们是连续列表项
+      // 标题段：包含 **...** 且短（≤ 80 字）
+      if (/\*\*[^*]{2,60}\*\*/.test(t) && t.length <= 80) {
+        counter++
+        out.push(`${counter}. ${t}`)
+        continue
+      }
+
+      // 标题段：短行（3-30 字）+ 中文冒号结尾（且没被加粗）
+      if (t.length <= 30 && /[：:]\s*$/.test(t) && !/[。！？]/.test(t)) {
+        counter++
+        // 拆出标题和冒号
+        const m = t.match(/^([一-鿿A-Za-z0-9 ·•·—\-（）()]+)([：:]\s*)$/)
+        if (m) {
+          out.push(`${counter}. **${m[1].trim()}**${m[2]}`)
+        } else {
+          out.push(`${counter}. ${t}`)
+        }
+        continue
+      }
+
+      out.push(line)
+    }
+    s = out.join('\n')
+  }
+
+  // 9) 列表项之间的空行去掉，marked 才能渲染成连续的 <ol>
   {
     const arr = s.split('\n')
     const out: string[] = []
@@ -135,17 +149,13 @@ function preprocess(raw: string): string {
       const prev = out.length ? out[out.length - 1].trim() : ''
       const isListItem = /^\d{1,2}[.、)]\s/.test(cur)
       const isPrevListItem = /^\d{1,2}[.、)]\s/.test(prev)
-      // 标题项之间 / 标题项后的空行 → 去掉
-      if (cur === '' && (isPrevListItem || (out.length && /^###SEC###\s*\d/.test(prev)))) {
-        // 当前项是空行，且上一个是列表项 → 跳过空行
-        continue
-      }
+      if (cur === '' && isPrevListItem) continue
       out.push(arr[i])
     }
     s = out.join('\n')
   }
 
-  // 9) 收尾：去掉 3+ 连续空行
+  // 10) 收尾：去掉 3+ 连续空行
   s = s.replace(/\n{3,}/g, '\n\n')
 
   return s.trim()
@@ -345,6 +355,41 @@ watch(messages, async () => {
   font-style: italic;
   background: linear-gradient(transparent 60%, var(--accent-faint) 60%);
   padding: 0 2px;
+}
+/* 当 strong 出现在 ol/ul/独立段落里时，作为"小节标题" + 编号徽章 */
+.markdown :deep(li > strong),
+.markdown :deep(p > strong:first-child) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--fg);
+  background: none;
+  padding: 0;
+  font-size: 16px;
+}
+/* 编号徽章：用 CSS counter 自动累加，只在有序列表项的 strong 上显示 */
+.markdown :deep(ol) { counter-reset: section; }
+.markdown :deep(ol > li) { counter-increment: section; position: relative; }
+.markdown :deep(ol > li::before) {
+  content: counter(section, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 24px;
+  color: var(--bg);
+  background: var(--accent);
+  font-size: 11px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  border-radius: 3px;
+  box-shadow: 0 1px 0 rgba(255, 107, 74, 0.3);
 }
 .markdown :deep(em) { color: var(--accent-soft); font-style: italic; }
 
