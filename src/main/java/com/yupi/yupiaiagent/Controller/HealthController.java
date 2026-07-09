@@ -1,6 +1,7 @@
 package com.yupi.yupiaiagent.Controller;
 
 
+import org.springframework.ai.chat.memory.ChatMemoryRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -13,5 +14,7 @@ public class HealthController {
     public String healthCheck() {
         return "ok";
     }
+
+
 }
 

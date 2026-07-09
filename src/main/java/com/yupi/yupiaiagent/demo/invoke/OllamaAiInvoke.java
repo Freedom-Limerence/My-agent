@@ -1,10 +1,10 @@
-package com.yupi.yupiaiagent.demo.invoke;
-
-import org.springframework.ai.autoconfigure.ollama.OllamaChatProperties;
-import org.springframework.stereotype.Component;
-
-@Component
-public class OllamaAiInvoke {
-
-    private OllamaChatProperties ollamaChatProperties;
-}
+//package com.yupi.yupiaiagent.demo.invoke;
+//
+//
+//import org.springframework.ai.chat.memory.ChatMemory;
+//import org.springframework.beans.factory.annotation.Autowired;
+//import org.springframework.stereotype.Component;
+//
+//@Component
+//public class OllamaAiInvoke {
+//}

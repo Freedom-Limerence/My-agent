@@ -1,8 +1,24 @@
+tmp
+chat-memory/
+
+# Local secrets config (contains API keys, passwords)
+application-local.yaml
+
+# Fronted build output
+fronted/dist/
+fronted/node_modules/
+fronted/.vite/
+
 HELP.md
 target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
 
 ### STS ###
 .apt_generated

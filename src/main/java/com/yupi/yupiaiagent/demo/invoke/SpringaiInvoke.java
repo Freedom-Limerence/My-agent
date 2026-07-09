@@ -1,6 +1,7 @@
 package com.yupi.yupiaiagent.demo.invoke;
 
 import jakarta.annotation.Resource;
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -10,8 +11,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class SpringaiInvoke implements CommandLineRunner {
 
+
     @Resource
     private ChatModel dashscopeChatModel;
+
+    private ChatClient client;
+
+
 
     @Override
     public void run(String... args) throws Exception {
