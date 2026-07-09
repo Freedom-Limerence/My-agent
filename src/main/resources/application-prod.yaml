@@ -1,0 +1,21 @@
+# 生产环境配置（通过 --spring.profiles.active=prod 激活）
+# 敏感信息（API Key、数据库密码）通过环境变量注入，不要写在这里
+
+spring:
+  ai:
+    dashscope:
+      api-key: ${DASHSCOPE_API_KEY}
+  datasource:
+    password: ${DB_PASSWORD}
+
+search-api:
+  api-key: ${SEARCH_API_KEY}
+
+# 生产环境关闭接口文档
+knife4j:
+  enable: false
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
