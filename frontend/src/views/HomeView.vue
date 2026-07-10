@@ -2,18 +2,11 @@
 import { RouterLink } from 'vue-router'
 
 const features = [
-  { num: '01', title: 'Love · Sync', cn: '恋爱大师 · 同步', desc: '一句话提问，得到一次性完整回答。', to: '/chat/love/sync' },
-  { num: '02', title: 'Love · Stream', cn: '恋爱大师 · 流式', desc: 'SSE 增量推送，回答像打字一样逐字出现。', to: '/chat/love/sse' },
-  { num: '03', title: 'Manus', cn: 'YuManus 智能体', desc: 'ReAct 多步推理，可调用文件 / 终端 / PDF / 搜索工具。', to: '/chat/manus' },
-  { num: '04', title: 'Tools', cn: '工具面板', desc: '查看智能体可调用的全部工具与说明。', to: '/tools' },
-  { num: '05', title: 'Health', cn: '系统健康', desc: '实时 ping 后端 4 个核心接口的可用性。', to: '/health' },
-]
-
-const endpoints = [
-  { m: 'GET', p: '/api/health', d: '健康检查' },
-  { m: 'GET', p: '/api/ai/love_app/chat/sync', d: '恋爱大师 · 同步' },
-  { m: 'GET', p: '/api/ai/love_app/chat/sse/emitter', d: '恋爱大师 · SSE' },
-  { m: 'GET', p: '/api/ai/manus/chat', d: 'Manus 智能体 · SSE' },
+  { num: '01', title: 'Love · Sync', cn: '恋爱咨询 · 同步', desc: '一句话提问，立即获得完整建议。', to: '/chat/love/sse', tag: 'beginner' },
+  { num: '02', title: 'Love · Stream', cn: '恋爱咨询 · 流式', desc: 'SSE 增量推送，回答如打字般浮现。', to: '/chat/love/sse', tag: 'recommended' },
+  { num: '03', title: 'Manus', cn: 'YuManus 智能体', desc: 'ReAct 多步推理，可调用文件 / 终端 / PDF / 搜索工具。', to: '/chat/manus', tag: 'advanced' },
+  { num: '04', title: 'Tools', cn: '工具面板', desc: '查看智能体可调用的全部工具与说明。', to: '/tools', tag: 'info' },
+  { num: '05', title: 'Health', cn: '平台状态', desc: '实时查看服务可用性与性能指标。', to: '/health', tag: 'info' },
 ]
 </script>
 
@@ -32,9 +25,7 @@ const endpoints = [
       </h1>
 
       <p class="lede fade-up" style="animation-delay: 0.16s">
-        A minimal console for talking to Spring AI, DashScope, and a ReAct agent
-        that can reach for real tools. No frameworks, no fuss — just latency,
-        logs, and words.
+        一位专注恋爱咨询的 AI 助手。会记住你说的话、检索真实案例、还能调用工具帮你做事。
       </p>
 
       <div class="cta-row fade-up" style="animation-delay: 0.24s">
@@ -75,29 +66,29 @@ const endpoints = [
 
     <hr class="rule" />
 
-    <!-- ── API 接口 · 表格式 ────────────── -->
-    <section class="api-section">
+    <!-- ── 为什么选我 · 三栏式 ────────────── -->
+    <section class="why-section">
       <header class="section-head">
-        <span class="eyebrow">§ 02 — Endpoints</span>
-        <h2 class="serif">Backend, exposed.</h2>
+        <span class="eyebrow">§ 02 — Why Yupi</span>
+        <h2 class="serif">A real product, not a demo.</h2>
       </header>
 
-      <div class="api-table">
-        <div class="api-head mono">
-          <span>METHOD</span>
-          <span>PATH</span>
-          <span>WHAT</span>
-        </div>
-        <RouterLink
-          v-for="(ep, i) in endpoints"
-          :key="i"
-          :to="ep.d.includes('健康') ? '/health' : ep.d.includes('Manus') ? '/chat/manus' : '/chat/love/sse'"
-          class="api-row"
-        >
-          <span class="api-m mono">{{ ep.m }}</span>
-          <code class="api-p mono">{{ ep.p }}</code>
-          <span class="api-d">{{ ep.d }}</span>
-        </RouterLink>
+      <div class="why-grid">
+        <article class="why-card">
+          <span class="why-num mono">i.</span>
+          <h3 class="why-h">Per-user memory</h3>
+          <p class="why-p">每位用户独立的会话记忆，跨刷新保留。MySQL 持久化，按用户隔离。</p>
+        </article>
+        <article class="why-card">
+          <span class="why-num mono">ii.</span>
+          <h3 class="why-h">RAG-grounded answers</h3>
+          <p class="why-p">基于知识库检索增强生成，避免模型凭空编造。</p>
+        </article>
+        <article class="why-card">
+          <span class="why-num mono">iii.</span>
+          <h3 class="why-h">Tool-using agent</h3>
+          <p class="why-p">YuManus 可调用 8 个真实工具，ReAct 多步推理完成复杂任务。</p>
+        </article>
       </div>
     </section>
 

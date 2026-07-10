@@ -25,7 +25,7 @@ public class ChatMessage implements Serializable {
     @TableField(exist = false)
     private static final long serialVersionUID = 1L;
 
-    @TableId(value = "id", type = IdType.ASSIGN_ID)
+    @TableId(value = "id", type = IdType.AUTO)
     private Long id;
     
     /**
@@ -70,7 +70,7 @@ public class ChatMessage implements Serializable {
      * 是否删除 0-未删除 1-已删除
      */
     @TableField("`is_delete`")
-
-    private boolean isDelete;
+    @TableLogic
+    private Integer isDelete;
 
 }

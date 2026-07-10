@@ -16,18 +16,18 @@ spring:
         distance-type: COSINE_DISTANCE
         max-document-batch-size: 10 # Optional: Maximum number of documents per batch
         initialize-schema: true # 关键：启动自动建表+开启pgvector插件
-#  datasource:
-#    url: jdbc:mysql://localhost:3306/yupi-ai-agent?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai
-#    username: root
-#    password: root
-#    driver-class-name: com.mysql.cj.jdbc.Driver
   datasource:
-    url: jdbc:postgresql://rm-cn-2n54tjsr10001xyo.rwlb.rds.aliyuncs.com:5432/yu_ai_agent
-    username: my_user
-    password: ${DB_PASSWORD}
+    url: jdbc:mysql://127.0.0.1:3306/yupi-ai-agent?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+#  datasource:
+#    url: jdbc:postgresql://rm-cn-2n54tjsr10001xyo.rwlb.rds.aliyuncs.com:5432/yu_ai_agent
+#    username: my_user
+#    password: ${DB_PASSWORD}
 
 server:
-  port: 8123
+  port: 8122
   servlet:
     context-path: /api
 # springdoc-openapi

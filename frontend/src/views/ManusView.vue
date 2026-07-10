@@ -10,7 +10,7 @@ async function send(message: string, onChunk: (c: string) => void, signal: Abort
 <template>
   <ChatPanel
     title="Manus"
-    subtitle="A ReAct agent that reasons step-by-step and reaches for real tools — file I/O, shell, web search, PDF, downloads."
+    subtitle="一位多步推理的 AI 助手，能思考、能查资料、还能动手做事。"
     placeholder="Give Manus a task…"
     test-id="manus"
     @send="send"

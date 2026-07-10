@@ -1,20 +1,20 @@
 <script setup lang="ts">
-import { RouterLink, useRoute } from 'vue-router'
-import { computed } from 'vue'
-import { onMounted, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { onMounted } from 'vue'
 import { chat } from '../api'
 
-const routes = [
-  { to: '/', label: 'Index', num: '00' },
-  { to: '/chat/love/sync', label: 'Love', num: '01' },
-  { to: '/chat/love/sse', label: 'Love · stream', num: '02' },
-  { to: '/chat/manus', label: 'Manus', num: '03' },
-  { to: '/tools', label: 'Tools', num: '04' },
-  { to: '/health', label: 'Health', num: '05' },
-]
-
 const route = useRoute()
+const router = useRouter()
 const backendStatus = ref<'checking' | 'online' | 'offline'>('checking')
+const username = ref(localStorage.getItem('username') || '')
+const token = ref(localStorage.getItem('token') || '')
+
+// 路由变化时重新读取 localStorage（登录/注册后跳转会触发）
+watch(() => route.path, () => {
+  username.value = localStorage.getItem('username') || ''
+  token.value = localStorage.getItem('token') || ''
+})
 
 onMounted(async () => {
   try {
@@ -25,10 +25,29 @@ onMounted(async () => {
   }
 })
 
+const isLoggedIn = computed(() => !!token.value)
+
+function logout() {
+  localStorage.removeItem('token')
+  localStorage.removeItem('username')
+  token.value = ''
+  username.value = ''
+  router.push('/')
+}
+
 const currentLabel = computed(() => {
   const m = routes.find((r) => r.to === route.path)
   return m ? `${m.num} / ${m.label}` : 'Index'
 })
+
+const routes = [
+  { to: '/', label: 'Index', num: '00' },
+  { to: '/chat/love/sync', label: 'Love', num: '01' },
+  { to: '/chat/love/sse', label: 'Love · stream', num: '02' },
+  { to: '/chat/manus', label: 'Manus', num: '03' },
+  { to: '/tools', label: 'Tools', num: '04' },
+  { to: '/health', label: 'Health', num: '05' },
+]
 </script>
 
 <template>
@@ -60,6 +79,16 @@ const currentLabel = computed(() => {
           <span class="status-text mono">
             {{ backendStatus === 'online' ? 'API · live' : backendStatus === 'offline' ? 'API · down' : 'checking' }}
           </span>
+          <template v-if="isLoggedIn">
+            <span class="status-sep">|</span>
+            <span class="status-user mono">{{ username }}</span>
+            <button class="status-btn" @click="logout">退出</button>
+          </template>
+          <template v-else>
+            <span class="status-sep">|</span>
+            <RouterLink to="/login" class="status-link">登录</RouterLink>
+            <RouterLink to="/register" class="status-link">注册</RouterLink>
+          </template>
         </div>
       </div>
       <div class="topbar-meta mono">
@@ -177,6 +206,29 @@ const currentLabel = computed(() => {
 .status-dot.online { background: var(--success); }
 .status-dot.offline { background: var(--danger); animation: none; }
 .status-text { letter-spacing: 0.05em; }
+.status-sep { color: var(--fg-dim); margin: 0 2px; }
+.status-user { color: var(--accent-soft); font-weight: 500; }
+.status-link {
+  font-size: 11px;
+  color: var(--fg-muted);
+  text-decoration: none;
+  padding: 3px 8px;
+  border-radius: 4px;
+  transition: color 0.18s, background 0.18s;
+}
+.status-link:hover { color: var(--fg); background: var(--bg-soft); }
+.status-btn {
+  font-size: 10px;
+  color: var(--fg-dim);
+  background: none;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  padding: 2px 8px;
+  cursor: pointer;
+  transition: color 0.18s, border-color 0.18s;
+  letter-spacing: 0.03em;
+}
+.status-btn:hover { color: var(--danger); border-color: var(--danger); }
 
 .topbar-meta {
   max-width: var(--container);

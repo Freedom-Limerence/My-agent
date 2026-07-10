@@ -2,12 +2,20 @@
 import { onMounted, ref } from 'vue'
 import { chat } from '../api'
 
-const items = [
-  { name: 'Health', cn: '健康检查', endpoint: '/api/health', method: 'GET', online: false, latency: 0 },
-  { name: 'Love · sync', cn: '恋爱大师 · 同步', endpoint: '/api/ai/love_app/chat/sync', method: 'GET', online: false, latency: 0 },
-  { name: 'Love · stream', cn: '恋爱大师 · 流式', endpoint: '/api/ai/love_app/chat/sse/emitter', method: 'GET · SSE', online: false, latency: 0 },
-  { name: 'Manus', cn: 'YuManus 智能体', endpoint: '/api/ai/manus/chat', method: 'GET · SSE', online: false, latency: 0 },
-]
+interface ServiceStatus {
+  name: string
+  cn: string
+  desc: string
+  online: boolean
+  latency: number
+}
+
+const services = ref<ServiceStatus[]>([
+  { name: 'Love · sync', cn: '恋爱咨询 · 同步问答', desc: '一句话提问，立即获得完整建议。', online: false, latency: 0 },
+  { name: 'Love · stream', cn: '恋爱咨询 · 实时对话', desc: 'SSE 增量输出，回答如打字般浮现。', online: false, latency: 0 },
+  { name: 'Manus', cn: 'YuManus 智能体', desc: '可调用 8 个工具的 ReAct 多步推理助手。', online: false, latency: 0 },
+  { name: 'Health', cn: '平台服务', desc: 'API 网关、数据库、知识库等基础设施状态。', online: false, latency: 0 },
+])
 
 const overall = ref<'checking' | 'online' | 'offline'>('checking')
 
@@ -15,25 +23,28 @@ async function probe(idx: number) {
   const t0 = performance.now()
   try {
     await chat.health()
-    items[idx].online = true
+    services.value[idx].online = true
   } catch {
-    items[idx].online = false
+    services.value[idx].online = false
   }
-  items[idx].latency = Math.round(performance.now() - t0)
+  services.value[idx].latency = Math.round(performance.now() - t0)
 }
 
 onMounted(async () => {
-  await Promise.all(items.map((_, i) => probe(i)))
-  overall.value = items.some((i) => i.online) ? 'online' : 'offline'
+  await Promise.all(services.value.map((_, i) => probe(i)))
+  const onlineCount = services.value.filter((s) => s.online).length
+  if (onlineCount === services.value.length) overall.value = 'online'
+  else if (onlineCount > 0) overall.value = 'online'
+  else overall.value = 'offline'
 })
 </script>
 
 <template>
   <div class="page">
     <header class="head fade-up">
-      <div class="eyebrow">§ 05 — Health</div>
-      <h1 class="serif display">Four pings, one verdict.</h1>
-      <p class="sub">Live status of every backend surface the frontend depends on.</p>
+      <div class="eyebrow">§ 05 — Service health</div>
+      <h1 class="serif display">All systems checked.</h1>
+      <p class="sub">Platform reliability snapshot — refreshed in real time.</p>
     </header>
 
     <div class="overall" :class="overall" data-testid="health-status">
@@ -47,21 +58,24 @@ onMounted(async () => {
 
     <ol class="list stagger">
       <li
-        v-for="(it, i) in items"
-        :key="i"
+        v-for="(s, i) in services"
+        :key="s.name"
         class="row"
-        :class="it.online ? 'ok' : 'fail'"
+        :class="s.online ? 'ok' : 'fail'"
       >
         <span class="state">
           <span class="s-dot" />
-          <span class="s-label mono">{{ it.online ? 'OK' : 'DOWN' }}</span>
+          <span class="s-label mono">{{ s.online ? 'OK' : 'DOWN' }}</span>
         </span>
         <span class="title">
-          <span class="serif en">{{ it.name }}</span>
-          <span class="cn">{{ it.cn }}</span>
+          <span class="serif en">{{ s.name }}</span>
+          <span class="cn">{{ s.cn }}</span>
         </span>
-        <code class="path mono">{{ it.method }}  {{ it.endpoint }}</code>
-        <span class="lat mono">{{ it.latency || '—' }} ms</span>
+        <span class="desc">{{ s.desc }}</span>
+        <span class="lat mono">
+          <span class="lat-value">{{ s.latency || '—' }}</span>
+          <span class="lat-unit">ms</span>
+        </span>
       </li>
     </ol>
   </div>
@@ -109,7 +123,7 @@ onMounted(async () => {
 .list { list-style: none; display: flex; flex-direction: column; margin-top: 24px; }
 .row {
   display: grid;
-  grid-template-columns: 96px 1.4fr 2fr 80px;
+  grid-template-columns: 96px 1.4fr 2fr 100px;
   align-items: baseline;
   gap: 24px;
   padding: 22px 0;
@@ -131,20 +145,15 @@ onMounted(async () => {
 .en { font-size: 18px; letter-spacing: -0.01em; }
 .cn { font-size: 12px; color: var(--fg-muted); }
 
-.path {
-  font-size: 12px;
-  color: var(--fg-muted);
-  letter-spacing: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.row:hover .path { color: var(--fg); }
+.desc { font-size: 14px; color: var(--fg-muted); line-height: 1.55; }
+.row:hover .desc { color: var(--fg); }
 
-.lat { font-size: 12px; color: var(--fg-dim); text-align: right; letter-spacing: 0.05em; }
+.lat { font-size: 12px; color: var(--fg-dim); text-align: right; letter-spacing: 0.05em; display: flex; align-items: baseline; justify-content: flex-end; gap: 3px; }
+.lat-value { font-size: 16px; color: var(--fg); }
+.lat-unit { font-size: 10px; }
 
 @media (max-width: 800px) {
-  .row { grid-template-columns: 80px 1fr 60px; gap: 12px; }
-  .path { display: none; }
+  .row { grid-template-columns: 80px 1fr 80px; gap: 12px; }
+  .desc { display: none; }
 }
 </style>

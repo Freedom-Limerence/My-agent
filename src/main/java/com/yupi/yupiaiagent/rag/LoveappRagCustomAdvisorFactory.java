@@ -22,21 +22,23 @@ public class LoveappRagCustomAdvisorFactory {
      * @return
      */
     public Advisor createLoveappRagCustomAdvisor(VectorStore vectorStore,String status) {
-        //创建一个过滤器，设置过滤内容
-        Filter.Expression expression = new FilterExpressionBuilder()
-                .eq("status", status)
-                .build();
         //创建一个文档检索器
-        VectorStoreDocumentRetriever build = VectorStoreDocumentRetriever.builder()
+        VectorStoreDocumentRetriever.Builder builder = VectorStoreDocumentRetriever.builder()
                 .vectorStore(vectorStore)
                 .similarityThreshold(0.6)
-                .topK(3)
-                .filterExpression(expression)
-                .build();
+                .topK(3);
+        // 如果指定了 status，则添加过滤条件；否则搜索全部知识库
+        if (status != null && !status.isEmpty()) {
+            Filter.Expression expression = new FilterExpressionBuilder()
+                    .eq("status", status)
+                    .build();
+            builder.filterExpression(expression);
+        }
+        VectorStoreDocumentRetriever retriever = builder.build();
 
         //创建一个检索增强顾问
         return RetrievalAugmentationAdvisor.builder()
-                .documentRetriever(build)
+                .documentRetriever(retriever)
                  .queryAugmenter(loveappContextualQueryAdvisorFactory.createLoveappContextualQueryAdvisor())
                 .build();
     }

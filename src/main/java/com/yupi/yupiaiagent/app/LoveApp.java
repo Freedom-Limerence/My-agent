@@ -1,50 +1,28 @@
 package com.yupi.yupiaiagent.app;
 
-
-import com.alibaba.dashscope.common.Message;
-import com.google.gson.internal.NonNullElementWrapperList;
 import com.yupi.yupiaiagent.Tools.GetTimeTool;
 import com.yupi.yupiaiagent.advisors.MyLoggerAdvisor;
-import com.yupi.yupiaiagent.chatmemory.FileBasedChatMemory;
 import com.yupi.yupiaiagent.rag.DocumentReader;
-import com.yupi.yupiaiagent.rag.DocumentVectorStoreConfig;
 import com.yupi.yupiaiagent.rag.LoveappRagCustomAdvisorFactory;
 import com.yupi.yupiaiagent.rag.QueryReWriter;
-import com.yupi.yupiaiagent.repository.FileChatMemoryRepository;
 import com.yupi.yupiaiagent.repository.MysqlChatMemoryRepository;
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Autowired;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
-
-import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
-import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
-
-import org.springframework.ai.chat.memory.InMemoryChatMemoryRepository;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.rag.Query;
-import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
-import org.springframework.ai.rag.generation.augmentation.ContextualQueryAugmenter;
-import org.springframework.ai.rag.preretrieval.query.expansion.MultiQueryExpander;
-import org.springframework.ai.rag.preretrieval.query.transformation.CompressionQueryTransformer;
-import org.springframework.ai.rag.preretrieval.query.transformation.RewriteQueryTransformer;
-import org.springframework.ai.rag.preretrieval.query.transformation.TranslationQueryTransformer;
-import org.springframework.ai.rag.retrieval.search.DocumentRetriever;
-import org.springframework.ai.rag.retrieval.search.VectorStoreDocumentRetriever;
-import org.springframework.ai.tool.ToolCallbackProvider;
-import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.ai.vectorstore.VectorStore;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
-import reactor.core.publisher.Flux;
 
 import java.time.LocalDateTime;
 import java.util.List;
+
+import reactor.core.publisher.Flux;
 
 /**
  * 一定是先执行构造方法，Spring再注入bean
@@ -98,13 +76,27 @@ public class LoveApp {
 //                )
 //                .build();
 
-         this.chatMemory = MessageWindowChatMemory.builder()
-                .chatMemoryRepository(new InMemoryChatMemoryRepository())
+         // ===== 使用 MySQL 持久化聊天记忆 =====
+        chatClient = ChatClient.builder(chatModel)
+                .defaultSystem(SYSTEM_PROMPT)
+                .defaultAdvisors(
+                        MessageChatMemoryAdvisor.builder(mysqlChatMemoryRepository)
+                                .build(),
+                        new MyLoggerAdvisor()
+                )
                 .build();
 
-        this.chatClient = ChatClient.builder(chatModel)
-                .defaultSystem(SYSTEM_PROMPT)
-                .build();
+        // ===== 旧写法：内存聊天记忆（注释掉） =====
+//        this.chatMemory = MessageWindowChatMemory.builder()
+//                .chatMemoryRepository(new InMemoryChatMemoryRepository())
+//                .build();
+//
+//        this.chatClient = ChatClient.builder(chatModel)
+//                .defaultSystem(SYSTEM_PROMPT)
+//                .defaultAdvisors(
+//                        new MyLoggerAdvisor()
+//                )
+//                .build();
     }
 
 //    private ChatMemory buildChatMemory(){
@@ -122,15 +114,9 @@ public class LoveApp {
      */
     public String doChat(String message,String ChatId){
 
-
         ChatResponse chatResponse = chatClient.prompt()
                 .user(message)
-                .advisors(
-                        MessageChatMemoryAdvisor.builder(chatMemory)
-                                .conversationId(ChatId)
-                                .build()
-                )
-                .advisors(advisorSpec -> advisorSpec.param("chatId", ChatId)
+                .advisors(advisorSpec -> advisorSpec.param("chat_memory_conversation_id", ChatId)
                         .param("MaxMessage", 10))
                 .call()
                 .chatResponse();
@@ -152,7 +138,7 @@ public class LoveApp {
         LoveReport loveReport = chatClient.prompt()
                 .user(prompt)
                 .system(SYSTEM_PROMPT + "每次对话后都要生成恋爱报告，标题为{用户名}的恋爱报告,内容为建议列表")
-                .advisors(advisorSpec -> advisorSpec.param("chatId", ChatId)
+                .advisors(advisorSpec -> advisorSpec.param("chat_memory_conversation_id", ChatId)
                         .param("MaxMessage", 10))
                 .call()
                 .entity(LoveReport.class);
@@ -185,7 +171,7 @@ public class LoveApp {
         ChatResponse chatResponse = chatClient.prompt()
                 //调用查询重写之后的关键词
                 .user(rewrittenQuery)
-                .advisors(advisorSpec -> advisorSpec.param("chatId", ChatId)
+                .advisors(advisorSpec -> advisorSpec.param("chat_memory_conversation_id", ChatId)
                         .param("MaxMessage", 10))
                 .advisors(new MyLoggerAdvisor())
                 //应用 RAG 知识库问答 基于内存的RAG 检索服务
@@ -202,7 +188,7 @@ public class LoveApp {
 //              .advisors(QuestionAnswerAdvisor.builder(pgVectorVectorStore)
 //                       .build())
                 //应用 RAG 检索增强服务（基于内存的RAG 检索服务） 检索增强顾问的工厂类，传入不同的参数就可以创建出不同的检索增强顾问
-                .advisors(loveappRagCustomAdvisorFactory.createLoveappRagCustomAdvisor(loveappVectorStore,"单身"))
+                .advisors(loveappRagCustomAdvisorFactory.createLoveappRagCustomAdvisor(loveappVectorStore, null))
 
 
                 //以下这一部分没有实现任何功能，因为我并没有实例化对应的Bean，只是去思考了以下RAG检索增强的具体实现，每一个功能在哪个模块
@@ -255,7 +241,7 @@ public class LoveApp {
         return chatClient
                 .prompt()
                 .user(message)
-                .advisors(spec -> spec.param("chatId", chatId)
+                .advisors(spec -> spec.param("chat_memory_conversation_id", chatId)
                         .param("MaxMessage", 10))
                 .stream()
                 .content();

@@ -1,22 +1,39 @@
 <script setup lang="ts">
-import { ref, computed, nextTick, watch } from 'vue'
+import { ref, computed, nextTick, watch, onMounted, onUnmounted } from 'vue'
+import { RouterLink } from 'vue-router'
 import { marked } from 'marked'
 
 interface Msg { role: 'user' | 'assistant'; content: string }
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   title: string
   subtitle?: string
-  placeholder: string
+  placeholder?: string
   testId: string
-}>()
+}>(), {
+  placeholder: '说说你的烦恼…',
+})
 
 const messages = ref<Msg[]>([])
 const input = ref('')
 const sending = ref(false)
 const error = ref('')
+const loginRequired = ref(false)
+const loginRequiredMsg = ref('')
 let abortCtl: AbortController | null = null
 const messagesEl = ref<HTMLElement | null>(null)
+
+function onRequireLogin(e: Event) {
+  loginRequired.value = true
+  loginRequiredMsg.value = (e as CustomEvent).detail || '您已用完免费体验次数，请登录后继续使用'
+}
+
+onMounted(() => {
+  window.addEventListener('guest:requireLogin', onRequireLogin)
+})
+onUnmounted(() => {
+  window.removeEventListener('guest:requireLogin', onRequireLogin)
+})
 
 const reply = computed(() => messages.value.filter((m) => m.role === 'assistant').slice(-1)[0]?.content ?? '')
 
@@ -242,7 +259,19 @@ watch(messages, async () => {
 
     <div v-if="error" class="error mono">⚠ {{ error }}</div>
 
-    <form class="composer" @submit.prevent="send">
+    <!-- 游客次数用完 → 登录提示 -->
+    <div v-if="loginRequired" class="login-prompt">
+      <div class="login-prompt-card">
+        <p class="login-prompt-title">体验次数已用完</p>
+        <p class="login-prompt-desc">{{ loginRequiredMsg }}</p>
+        <div class="login-prompt-actions">
+          <RouterLink to="/login" class="login-prompt-btn primary">登 录</RouterLink>
+          <RouterLink to="/register" class="login-prompt-btn">注 册</RouterLink>
+        </div>
+      </div>
+    </div>
+
+    <form v-else class="composer" @submit.prevent="send">
       <textarea
         v-model="input"
         :placeholder="placeholder"
@@ -607,6 +636,63 @@ watch(messages, async () => {
 .send:hover:not(:disabled) { background: var(--accent); }
 .send:hover:not(:disabled) .mono { transform: translateX(2px); }
 .send:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ── 登录提示 ── */
+.login-prompt {
+  margin-top: 16px;
+}
+.login-prompt-card {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px 32px;
+  text-align: center;
+}
+.login-prompt-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--fg);
+  margin: 0 0 8px;
+  letter-spacing: -0.01em;
+}
+.login-prompt-desc {
+  font-size: 13px;
+  color: var(--fg-muted);
+  margin: 0 0 24px;
+  line-height: 1.5;
+}
+.login-prompt-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+.login-prompt-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 28px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--border);
+  color: var(--fg-muted);
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.login-prompt-btn:hover {
+  color: var(--fg);
+  border-color: var(--fg-dim);
+  background: var(--bg-soft);
+}
+.login-prompt-btn.primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.login-prompt-btn.primary:hover {
+  opacity: 0.9;
+}
 
 @media (max-width: 700px) {
   .chat { height: calc(100vh - 220px); }
